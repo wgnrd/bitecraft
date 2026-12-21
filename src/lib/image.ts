@@ -78,8 +78,62 @@ const cloneNodeForExport = async (source: Element): Promise<Element> => {
 	return clone;
 };
 
-const createSvgDataUrl = async (node: HTMLElement): Promise<string> => {
-	const rect = node.getBoundingClientRect();
+type ExportSize = { width: number; scale: number };
+
+const CARD_SIZE: ExportSize = { width: 800, scale: 2 };
+
+const usesCharacterIn = (text: string, unicodeRange: string): boolean => {
+	const ranges = unicodeRange.split(',').map((range) => {
+		const [start, end = start] = range.trim().replace(/^U\+/i, '').split('-');
+		return [Number.parseInt(start, 16), Number.parseInt(end, 16)];
+	});
+
+	return Array.from(text).some((character) => {
+		const code = character.codePointAt(0) ?? 0;
+		return ranges.some(([start, end]) => code >= start && code <= end);
+	});
+};
+
+// An SVG drawn as an image cannot load the page's web fonts, so the ones it needs go inside it.
+const createEmbeddedFontCss = async (text: string): Promise<string> => {
+	const fontSheetUrls = Array.from(document.styleSheets)
+		.filter((sheet) => !sheet.href || new URL(sheet.href).origin === window.location.origin)
+		.flatMap((sheet) => Array.from(sheet.cssRules))
+		.filter((rule): rule is CSSImportRule => rule instanceof CSSImportRule)
+		.map((rule) => rule.href)
+		.filter((href) => href.startsWith('https://fonts.googleapis.com/'));
+
+	const sheets = await Promise.all(
+		fontSheetUrls.map(async (url) => {
+			const response = await fetch(url);
+			if (!response.ok) throw new Error(`Font request failed with ${response.status}.`);
+			return response.text();
+		})
+	);
+	const faces = (sheets.join('\n').match(/@font-face\s*{[^}]*}/g) ?? []).filter((face) => {
+		const range = face.match(/unicode-range:\s*([^;}]+)/)?.[1];
+		return !range || usesCharacterIn(text, range);
+	});
+
+	// Weights of a variable font share one file, so each file is fetched once.
+	const files = new Map<string, Promise<string>>();
+	return (
+		await Promise.all(
+			faces.map(async (face) => {
+				const url = face.match(/url\(([^)]+)\)/)?.[1];
+				if (!url) return '';
+				if (!files.has(url)) files.set(url, fetchAsDataUrl(url));
+				return face.replace(url, (await files.get(url)) ?? url);
+			})
+		)
+	).join('\n');
+};
+
+const createSvgDataUrl = async (node: HTMLElement, rect: DOMRect): Promise<string> => {
+	const text = node.textContent ?? '';
+	const fontCss = await createEmbeddedFontCss(text + text.toUpperCase()).catch(() => {
+		throw new Error('Could not load the card fonts. Check your connection and try again.');
+	});
 	const clonedNode = await cloneNodeForExport(node);
 	const serializedNode = new XMLSerializer().serializeToString(clonedNode);
 	const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
@@ -93,7 +147,9 @@ const createSvgDataUrl = async (node: HTMLElement): Promise<string> => {
 	foreignObject.setAttribute('width', '100%');
 	foreignObject.setAttribute('height', '100%');
 	foreignObject.innerHTML = serializedNode;
-	svg.appendChild(foreignObject);
+	const style = document.createElementNS(SVG_NAMESPACE, 'style');
+	style.textContent = fontCss;
+	svg.append(style, foreignObject);
 
 	const serializedSvg = new XMLSerializer().serializeToString(svg);
 	return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(serializedSvg)}`;
@@ -120,35 +176,59 @@ const canvasToBlob = (canvas: HTMLCanvasElement): Promise<Blob> =>
 		}, 'image/png');
 	});
 
+const renderElementToPng = async (
+	source: HTMLElement,
+	{ width, scale }: ExportSize = CARD_SIZE
+): Promise<Blob> => {
+	await document.fonts.ready;
+
+	// Lay the card out off screen at one width, so the image does not depend on the author's window.
+	const host = document.createElement('div');
+	host.inert = true;
+	host.style.cssText = `position: fixed; top: 0; left: -10000px; width: ${width}px;`;
+	const node = source.cloneNode(true) as HTMLElement;
+	host.appendChild(node);
+	document.body.appendChild(host);
+
+	try {
+		const rect = node.getBoundingClientRect();
+		const image = await dataUrlToImage(await createSvgDataUrl(node, rect));
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.ceil(rect.width * scale);
+		canvas.height = Math.ceil(rect.height * scale);
+
+		const context = canvas.getContext('2d');
+		if (!context) {
+			throw new Error('Canvas is not available in this browser.');
+		}
+
+		context.scale(scale, scale);
+		context.drawImage(image, 0, 0, rect.width, rect.height);
+		return await canvasToBlob(canvas);
+	} finally {
+		host.remove();
+	}
+};
+
 export const copyElementImageToClipboard = async (node: HTMLElement): Promise<void> => {
 	if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
-		throw new Error('Image clipboard is not available in this browser.');
+		throw new Error('Image clipboard is not available in this browser. Download the image instead.');
 	}
 
-	if ('fonts' in document) {
-		await document.fonts.ready;
-	}
+	// The clipboard gets the promise, because Safari only allows a write started by the click itself.
+	const blob = renderElementToPng(node);
+	await Promise.all([blob, navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])]);
+};
 
-	const rect = node.getBoundingClientRect();
-	if (!rect.width || !rect.height) {
-		throw new Error('The recipe preview is not visible yet.');
-	}
-
-	const svgDataUrl = await createSvgDataUrl(node);
-	const image = await dataUrlToImage(svgDataUrl);
-	const canvas = document.createElement('canvas');
-	const scale = Math.min(window.devicePixelRatio || 1, 2);
-	canvas.width = Math.ceil(rect.width * scale);
-	canvas.height = Math.ceil(rect.height * scale);
-
-	const context = canvas.getContext('2d');
-	if (!context) {
-		throw new Error('Canvas is not available in this browser.');
-	}
-
-	context.scale(scale, scale);
-	context.drawImage(image, 0, 0, rect.width, rect.height);
-
-	const blob = await canvasToBlob(canvas);
-	await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+export const downloadElementImage = async (
+	node: HTMLElement,
+	fileName: string,
+	size?: ExportSize
+): Promise<void> => {
+	const url = URL.createObjectURL(await renderElementToPng(node, size));
+	const link = document.createElement('a');
+	link.href = url;
+	link.download = fileName;
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
