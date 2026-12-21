@@ -284,7 +284,7 @@
 			<div class="flex items-center justify-between gap-4">
 				<div>
 					<p class="font-serif text-[1.75rem] leading-none font-black tracking-[-0.03em] text-stone-950">
-						Bitecraft
+						BiteCraft
 					</p>
 					<p class="mt-1 text-[0.72rem] font-semibold tracking-[0.32em] text-[#9b4d12] uppercase">
 						Editor
