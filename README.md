@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://bxitecraft.netlify.app">
+  <a href="https://wagnerdominik.at/bitecraft/">
     <img src="docs/cover.png" alt="BiteCraft: write a recipe, get a card worth sharing. Three recipe cards in the Classic, Bold and Minimal styles.">
   </a>
 </p>
 
 <p align="center">
-  <strong><a href="https://bxitecraft.netlify.app">Try it live</a></strong>
+  <strong><a href="https://wagnerdominik.at/bitecraft/">Try it live</a></strong>
   · no account needed
 </p>
 
@@ -106,6 +106,14 @@ A bare number in `prepTime` or `cookTime` means minutes. `theme` is `classic`, `
 - BiteCraft holds one draft at a time. Use a link or JSON to keep other recipes.
 - Photos are added by URL. Some websites block their images from being exported, and the app tells you when that happens.
 - Very long recipes don't fit in a share link.
+
+## Deployment
+
+Every push to `main` is checked, built with `BASE_PATH=/bitecraft` and published to GitHub Pages by [this workflow](.github/workflows/pages.yml).
+
+## Photo credits
+
+The photos in the pictures above are from [Unsplash](https://unsplash.com/license): [chicken](https://unsplash.com/photos/ashL5eH-osc) by Eiliv Aceron, [gnocchi](https://unsplash.com/photos/Zmhi-OMDVbw) by Sebastian Coman Photography and [noodles](https://unsplash.com/photos/grDcbeK2MRY) by Focused on You. The MIT license covers the code, not these photos.
 
 ## License
 
