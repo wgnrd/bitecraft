@@ -2,8 +2,7 @@ export type RecipeTheme = 'classic' | 'minimal' | 'bold';
 
 export type RecipeIngredient = {
 	name: string;
-	amount: number | null;
-	unit: string;
+	amount: string;
 };
 
 export type RecipeTag = {
@@ -20,9 +19,9 @@ export type Recipe = {
 	heroImageScale: number;
 	heroImagePositionX: number;
 	heroImagePositionY: number;
-	servings: number | null;
-	prepMinutes: number | null;
-	cookMinutes: number | null;
+	servings: string;
+	prepTime: string;
+	cookTime: string;
 	ingredients: RecipeIngredient[];
 	steps: string[];
 	theme: RecipeTheme;

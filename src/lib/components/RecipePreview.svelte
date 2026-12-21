@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as Card from '$lib/components/ui/card';
 	import * as Badge from '$lib/components/ui/badge';
-	import ImageIcon from '@lucide/svelte/icons/image';
+	import { formatTime, themeStyles } from '$lib/cardStyle';
 	import { cn } from '$lib/utils';
 	import type { Recipe } from '$lib/types';
 
@@ -39,25 +39,6 @@
 	const resetDrag = () => {
 		isDragging = false;
 		dragPointerId = null;
-	};
-
-	const handleHeroWheel = (event: WheelEvent) => {
-		if (readonly || !recipe.heroImageUrl) {
-			return;
-		}
-
-		event.preventDefault();
-
-		const nextScale = clamp(Number((recipe.heroImageScale - event.deltaY * 0.0015).toFixed(2)), 1, 3);
-		if (nextScale === recipe.heroImageScale) {
-			return;
-		}
-
-		updateHeroFrame({
-			heroImageScale: nextScale,
-			heroImagePositionX: recipe.heroImagePositionX,
-			heroImagePositionY: recipe.heroImagePositionY
-		});
 	};
 
 	const handleHeroPointerDown = (event: PointerEvent) => {
@@ -122,51 +103,11 @@
 		resetDrag();
 	};
 
-	const themeStyles = {
-		classic: {
-			accent: 'bg-[#f7cfb0] text-[#8a4613]',
-			accentAlt: 'bg-[#e9e2d6] text-stone-700',
-			title: 'font-serif text-stone-950',
-			description: 'text-stone-700 italic',
-			meta: 'text-stone-900',
-			sectionTitle: 'text-stone-900',
-			bullet: 'bg-[#9b4d12]',
-			stepNumber: 'text-[#9b4d12]',
-			rule: 'bg-stone-200',
-			paper: 'bg-white'
-		},
-		minimal: {
-			accent: 'bg-stone-200 text-stone-700',
-			accentAlt: 'bg-stone-100 text-stone-600',
-			title: 'font-sans tracking-tight text-stone-950',
-			description: 'text-stone-600 italic',
-			meta: 'text-stone-900',
-			sectionTitle: 'text-stone-900',
-			bullet: 'bg-stone-500',
-			stepNumber: 'text-stone-600',
-			rule: 'bg-stone-200',
-			paper: 'bg-white'
-		},
-		bold: {
-			accent: 'bg-[#f5c89d] text-[#803b0b]',
-			accentAlt: 'bg-[#ece1d5] text-stone-700',
-			title: 'font-serif text-stone-950',
-			description: 'text-stone-700 italic',
-			meta: 'text-stone-950',
-			sectionTitle: 'text-stone-900',
-			bullet: 'bg-[#8d3500]',
-			stepNumber: 'text-[#8d3500]',
-			rule: 'bg-stone-200',
-			paper: 'bg-white'
-		}
-	} as const;
-
 	const cardTheme = $derived(themeStyles[recipe.theme]);
-
-	const formatIngredient = (ingredient: Recipe['ingredients'][number]): string => {
-		const amount = ingredient.amount === null ? '' : `${ingredient.amount}`;
-		return [amount, ingredient.unit, ingredient.name].filter(Boolean).join(' ');
-	};
+	const ingredients = $derived(
+		recipe.ingredients.filter(({ amount, name }) => amount.trim() || name.trim())
+	);
+	const steps = $derived(recipe.steps.filter((step) => step.trim()));
 
 	const readableTagText = (hex: string): string => {
 		const normalized = hex.replace('#', '');
@@ -182,138 +123,106 @@
 <Card.Root
 	data-recipe-card="true"
 	class={cn(
-		'mx-auto w-full max-w-[1120px] overflow-hidden rounded-[1.8rem] py-0 shadow-[0_22px_60px_-44px_rgba(45,30,14,0.22)]',
+		'@container mx-auto w-full max-w-[800px] overflow-hidden rounded-[1.8rem] py-0 shadow-[0_22px_60px_-44px_rgba(45,30,14,0.22)] [print-color-adjust:exact] print:[zoom:0.75] print:max-w-none print:rounded-none print:border-0 print:shadow-none',
 		cardTheme.paper
 	)}
 >
-	<div class={cn('grid min-h-[720px]', recipe.showHeroImage ? 'lg:grid-cols-[minmax(280px,0.9fr)_minmax(320px,1fr)]' : 'grid-cols-1')}>
-		{#if recipe.showHeroImage}
-			<div
-				class={cn(
-					'relative min-h-[24rem] overflow-hidden bg-stone-900 touch-none select-none lg:min-h-full',
-					readonly ? 'cursor-default' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
-				)}
-				role="group"
-				aria-label={
-					readonly
-						? 'Hero image preview.'
-						: 'Hero image preview. Drag to reposition and use the mouse wheel to zoom.'
-				}
-				onwheel={handleHeroWheel}
-				onpointerdown={handleHeroPointerDown}
-				onpointermove={handleHeroPointerMove}
-				onpointerup={handleHeroPointerUp}
-				onpointercancel={handleHeroPointerUp}
-			>
-				{#if recipe.heroImageUrl}
-					<img
-						src={recipe.heroImageUrl}
-						alt={recipe.title ? `${recipe.title} hero image` : 'Recipe hero image'}
-						class="absolute inset-0 block h-full w-full object-cover"
-						style={`object-position: ${recipe.heroImagePositionX}% ${recipe.heroImagePositionY}%; transform: scale(${recipe.heroImageScale}); transform-origin: center;`}
-						draggable="false"
-					/>
-				{:else}
-					<div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(251,191,36,0.5),transparent_30%),radial-gradient(circle_at_75%_18%,rgba(249,115,22,0.35),transparent_25%),linear-gradient(180deg,#2e3137,#121212_58%,#0c0b0a)] blur-[1px]"></div>
-					<div class="absolute inset-0 bg-black/30 backdrop-blur-[2px]"></div>
-					<div class="absolute inset-0 flex items-center justify-center p-10">
-						<div class="w-full max-w-[16rem] rounded-[2rem] border border-white/12 bg-white/8 p-6 text-center backdrop-blur-[4px]">
-							<div class="mx-auto flex size-14 items-center justify-center rounded-full bg-white/10 text-stone-100">
-								<ImageIcon class="size-6" />
-							</div>
-							<p class="mt-5 text-[0.75rem] tracking-[0.28em] text-stone-300 uppercase">Cover image</p>
-							<p class="mt-3 text-sm leading-7 text-stone-200/85">
-								Add a hero image URL to give this card its editorial cover.
-							</p>
-						</div>
-					</div>
-				{/if}
-				<div class="absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-transparent"></div>
-				<div class="absolute bottom-0 left-0 right-0 px-8 pb-9 text-white">
-					<p class="text-[0.85rem] tracking-[0.38em] text-stone-200 uppercase">Summer season</p>
-					<h3 class="mt-4 max-w-[12ch] font-serif text-5xl leading-[1]">
-						{recipe.title || 'Harvest Table Favorites'}
-					</h3>
-				</div>
-			</div>
-		{/if}
+	{#if recipe.showHeroImage && recipe.heroImageUrl}
+		<div
+			class={cn(
+				'relative aspect-[3/2] overflow-hidden bg-stone-900 touch-pan-y select-none',
+				readonly ? 'cursor-default' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
+			)}
+			role="group"
+			aria-label={readonly ? 'Hero image preview.' : 'Hero image preview. Drag to reposition.'}
+			onpointerdown={handleHeroPointerDown}
+			onpointermove={handleHeroPointerMove}
+			onpointerup={handleHeroPointerUp}
+			onpointercancel={handleHeroPointerUp}
+		>
+			<img
+				src={recipe.heroImageUrl}
+				alt={recipe.title ? `${recipe.title} hero image` : 'Recipe hero image'}
+				class="absolute inset-0 block h-full w-full object-cover"
+				style={`object-position: ${recipe.heroImagePositionX}% ${recipe.heroImagePositionY}%; transform: scale(${recipe.heroImageScale}); transform-origin: ${recipe.heroImagePositionX}% ${recipe.heroImagePositionY}%;`}
+				draggable="false"
+			/>
+		</div>
+	{/if}
 
-		<div class="flex flex-col px-6 py-6 sm:px-10 sm:py-8">
-			<div class="flex items-center justify-between gap-3">
-				<div class="flex flex-wrap gap-2">
-					{#each recipe.tags as tag, index (index)}
-						<Badge.Badge
-							variant="outline"
-							class="rounded-full border-0 px-4 py-1.5 text-[0.72rem] font-semibold tracking-[0.16em] uppercase shadow-none"
-							style={`background:${tag.color}; color:${readableTagText(tag.color)};`}
-						>
-							{tag.label}
-						</Badge.Badge>
-					{/each}
-				</div>
+	<div class="flex flex-col px-6 py-6 @xl:px-10 @xl:py-8 print:block print:p-0">
+		<div class="flex items-center justify-between gap-3">
+			<div class="flex flex-wrap gap-2">
+				{#each recipe.tags as tag, index (index)}
+					<Badge.Badge
+						variant="outline"
+						class="rounded-full border-0 px-4 py-1.5 text-[0.72rem] font-semibold tracking-[0.16em] uppercase shadow-none"
+						style={`background:${tag.color}; color:${readableTagText(tag.color)};`}
+					>
+						{tag.label}
+					</Badge.Badge>
+				{/each}
 			</div>
+		</div>
 
-			<div class="mt-10">
-				<Card.Title class={cn('max-w-[11ch] text-[3.2rem] leading-[0.94] sm:text-[4.5rem]', cardTheme.title)}>
-					{recipe.title || 'Untitled recipe'}
-				</Card.Title>
-				<Card.Description class={cn('mt-8 max-w-[24rem] border-l-2 border-stone-200 pl-6 text-[1.05rem] leading-10 sm:text-[1.1rem]', cardTheme.description)}>
-					{recipe.description || 'Add a short description to introduce your dish and set the tone.'}
+		<div class={recipe.tags.length > 0 ? 'mt-6' : ''}>
+			<Card.Title class={cn('max-w-[15ch] text-[3.2rem] leading-[0.94] @xl:text-[4.5rem]', cardTheme.title)}>
+				{recipe.title || 'Untitled recipe'}
+			</Card.Title>
+			{#if recipe.description}
+				<Card.Description class={cn('mt-6 max-w-[28rem] text-pretty border-l-2 pl-6 text-[1.05rem] leading-8 @xl:text-[1.1rem]', cardTheme.description)}>
+					{recipe.description}
 				</Card.Description>
-			</div>
+			{/if}
+		</div>
 
-			<div class={cn('mt-10 grid gap-4 rounded-[1.6rem] bg-stone-100/80 px-4 py-6 sm:grid-cols-3 sm:px-6', cardTheme.rule)}>
-				<div class="rounded-[1rem] px-2 py-1.5">
-					<p class="text-[0.72rem] tracking-[0.22em] text-stone-500 uppercase">Servings</p>
-					<p class={cn('mt-2 text-3xl font-medium', cardTheme.meta)}>{recipe.servings ?? '-'}</p>
-				</div>
-				<div class="rounded-[1rem] px-2 py-1.5">
-					<p class="text-[0.72rem] tracking-[0.22em] text-stone-500 uppercase">Prep time</p>
-					<p class={cn('mt-2 text-3xl font-medium', cardTheme.meta)}>{recipe.prepMinutes ?? '-'} min</p>
-				</div>
-				<div class="rounded-[1rem] px-2 py-1.5">
-					<p class="text-[0.72rem] tracking-[0.22em] text-stone-500 uppercase">Cook time</p>
-					<p class={cn('mt-2 text-3xl font-medium', cardTheme.meta)}>{recipe.cookMinutes ?? '-'} min</p>
-				</div>
+		<div class={cn('mt-7 grid grid-cols-3 gap-2 rounded-[1.25rem] px-3 py-4 @lg:gap-4 @lg:px-6', cardTheme.panel)}>
+			<div class="rounded-[1rem] px-2">
+				<p class={cn('text-[0.72rem] tracking-[0.06em] uppercase @lg:tracking-[0.22em]', cardTheme.label)}>Servings</p>
+				<p class={cn('mt-1 text-xl @lg:text-3xl font-medium', cardTheme.meta)}>{recipe.servings || '-'}</p>
 			</div>
+			<div class="rounded-[1rem] px-2">
+				<p class={cn('text-[0.72rem] tracking-[0.06em] uppercase @lg:tracking-[0.22em]', cardTheme.label)}>Prep time</p>
+				<p class={cn('mt-1 text-xl @lg:text-3xl font-medium', cardTheme.meta)}>{formatTime(recipe.prepTime)}</p>
+			</div>
+			<div class="rounded-[1rem] px-2">
+				<p class={cn('text-[0.72rem] tracking-[0.06em] uppercase @lg:tracking-[0.22em]', cardTheme.label)}>Cook time</p>
+				<p class={cn('mt-1 text-xl @lg:text-3xl font-medium', cardTheme.meta)}>{formatTime(recipe.cookTime)}</p>
+			</div>
+		</div>
 
-			<div class="mt-10 grid gap-8 xl:grid-cols-2">
+		<div class="mt-8 grid gap-8 @2xl:grid-cols-2">
+			{#if ingredients.length > 0}
 				<section>
-					<h3 class={cn('border-b border-stone-200 pb-3 text-[0.88rem] font-semibold tracking-[0.26em] uppercase', cardTheme.sectionTitle)}>
+					<h3 class={cn('border-b pb-3 text-[0.88rem] font-semibold tracking-[0.26em] uppercase', cardTheme.heading)}>
 						Ingredients
 					</h3>
-					{#if recipe.ingredients.length === 0}
-						<p class="pt-5 text-sm leading-7 text-stone-500">Add your first ingredient to get started.</p>
-					{:else}
-						<ul class="space-y-4 pt-6">
-							{#each recipe.ingredients as ingredient, index (`${ingredient.name}-${index}`)}
-								<li class="flex gap-3 text-lg leading-8 text-stone-800">
-									<span class={cn('mt-3 inline-block size-2 shrink-0 rounded-full', cardTheme.bullet)}></span>
-									<span>{formatIngredient(ingredient)}</span>
-								</li>
-							{/each}
-						</ul>
-					{/if}
+					<ul class="space-y-2 pt-4">
+						{#each ingredients as ingredient, index (`${ingredient.name}-${index}`)}
+							<li class={cn('flex break-inside-avoid gap-3 text-lg leading-7', cardTheme.text)}>
+								<span class={cn('mt-2.5 inline-block size-2 shrink-0 rounded-full', cardTheme.bullet)}></span>
+								<span>{[ingredient.amount, ingredient.name].filter(Boolean).join(' ')}</span>
+							</li>
+						{/each}
+					</ul>
 				</section>
+			{/if}
 
+			{#if steps.length > 0}
 				<section>
-					<h3 class={cn('border-b border-stone-200 pb-3 text-[0.88rem] font-semibold tracking-[0.26em] uppercase', cardTheme.sectionTitle)}>
+					<h3 class={cn('border-b pb-3 text-[0.88rem] font-semibold tracking-[0.26em] uppercase', cardTheme.heading)}>
 						The Method
 					</h3>
-					{#if recipe.steps.length === 0}
-						<p class="pt-5 text-sm leading-7 text-stone-500">Add your first step to outline how to cook the dish.</p>
-					{:else}
-						<ol class="space-y-5 pt-6">
-							{#each recipe.steps as step, index (`${step}-${index}`)}
-								<li class="flex gap-4 text-lg leading-8 text-stone-800">
-									<span class={cn('font-semibold', cardTheme.stepNumber)}>{String(index + 1).padStart(2, '0')}</span>
-									<span>{step}</span>
-								</li>
-							{/each}
-						</ol>
-					{/if}
+					<ol class="space-y-3 pt-4">
+						{#each steps as step, index (`${step}-${index}`)}
+							<li class={cn('flex break-inside-avoid gap-4 text-lg leading-7', cardTheme.text)}>
+								<span class={cn('font-semibold', cardTheme.stepNumber)}>{String(index + 1).padStart(2, '0')}</span>
+								<span>{step}</span>
+							</li>
+						{/each}
+					</ol>
 				</section>
-			</div>
+			{/if}
 		</div>
 	</div>
 </Card.Root>
