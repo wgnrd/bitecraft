@@ -1,147 +1,112 @@
-# BiteCraft
+<p align="center">
+  <a href="https://bxitecraft.netlify.app">
+    <img src="docs/cover.png" alt="BiteCraft: write a recipe, get a card worth sharing. Three recipe cards in the Classic, Bold and Minimal styles.">
+  </a>
+</p>
 
-BiteCraft is a local-first recipe card builder built with SvelteKit. It gives you a fast split-screen workflow for writing a recipe on one side and shaping a polished, shareable recipe card on the other.
+<p align="center">
+  <strong><a href="https://bxitecraft.netlify.app">Try it live</a></strong>
+  · no account needed
+</p>
 
-The app is designed for quick iteration: drafts autosave in the browser, cards can be copied or downloaded as images, and entire recipes can be shared through compressed links or plain JSON.
+BiteCraft turns a recipe into a designed card. You write on one side, the card updates on the other, and you share it as a link, an image or a printed page. Everything runs in the browser, and your draft is saved there as you type.
 
-## Highlights
+![The BiteCraft editor, with the recipe form on the left and the live card on the right](docs/editor.png)
 
-- Live recipe editing with instant visual preview
-- Three presentation themes: `Classic`, `Minimal`, and `Bold`
-- Local-first draft persistence with autosave
-- JSON import and export for recipes
-- Shareable recipe links using compressed URL payloads
-- Copy or download recipe cards as PNG images, including a square post (1080x1080) and a story (1080x1920)
-- Print a recipe on paper
-- Paste a whole ingredient list or method, one row per line
-- Undo for deleted rows, imports and new recipes
-- Mobile-friendly layout with editor/preview tabs
-- Reorder ingredients and steps with drag interactions
+## What it does
 
-## Tech Stack
+- **Fast to fill in.** Paste a whole ingredient list and it becomes rows, with the amounts split out. `400g spaghetti` and `2-3 EL Olivenöl` both work.
+- **Keeps what you type.** `1/2 cup`, `4-6` and `1 hour` stay exactly as written.
+- **Three card styles.** Classic, Minimal and Bold, with an optional photo you can zoom and position.
+- **Undo.** For deleted rows, imports and replaced recipes.
+- **Works on phones,** with a switch between editing and preview.
 
-- [SvelteKit](https://kit.svelte.dev/)
-- [Svelte 5](https://svelte.dev/)
-- [Vite](https://vite.dev/)
-- [Tailwind CSS v4](https://tailwindcss.com/)
-- `bits-ui` + custom UI primitives
-- `svelte-sonner` for toast feedback
+## Share it any way you like
 
-## Getting Started
+![A full recipe card, a square post and a story](docs/formats.png)
 
-### Prerequisites
+| Format | Good for |
+|---|---|
+| **Link** | Sending a recipe that others can open and use as their own draft |
+| **Card image** | Chats and documents |
+| **Square post**, 1080×1080 | Social feeds |
+| **Story**, 1080×1920 | Ingredients and method, clear of Instagram's own buttons |
+| **Print** | The kitchen |
+| **JSON** | Backups and moving recipes around |
 
-- Node.js 20+
-- `pnpm` recommended
+## How it works
 
-### Install
+- **Share links need no database.** The recipe is compressed with gzip and stored in the link itself.
+- **Exported images match the screen.** The card is laid out off screen at a fixed width, its fonts and photo are embedded in an SVG, and the browser draws that to a PNG.
+- **Stories fit themselves.** Text shrinks until the recipe fits, but never below a readable size. If the method still doesn't fit, it is left out and the app says so.
+- **Old recipes keep opening.** Drafts, links and imports are checked and converted to the current format when they load.
+
+**Built with** [SvelteKit](https://svelte.dev/docs/kit), [Svelte 5](https://svelte.dev/), TypeScript, [Tailwind CSS v4](https://tailwindcss.com/) and [Bits UI](https://bits-ui.com/).
+
+## Run it locally
+
+You need Node.js 22.18 or later and [pnpm](https://pnpm.io/).
 
 ```bash
 pnpm install
-```
-
-### Start the development server
-
-```bash
 pnpm dev
 ```
 
-Open the local URL shown in the terminal, usually `http://localhost:5173`.
+Then open `http://localhost:5173`.
 
-## Available Scripts
+| Command | What it does |
+|---|---|
+| `pnpm build` | Creates a production build |
+| `pnpm preview` | Serves that build locally |
+| `pnpm check` | Checks types |
+| `pnpm test` | Runs the tests |
 
-```bash
-pnpm dev          # start local development
-pnpm build        # create a production build
-pnpm preview      # preview the production build locally
-pnpm check        # run Svelte type and diagnostics checks
-pnpm check:watch  # run checks in watch mode
-pnpm test         # run tests (Node.js 22.18+)
-```
-
-## What You Can Do
-
-### Build recipe cards visually
-
-Create a recipe with:
-
-- title and description
-- hero image URL
-- servings, prep time, and cook time
-- ingredients with a `name` and a free-text `amount`
-- step-by-step method
-- selectable visual theme
-
-The preview updates immediately as you edit.
-
-### Save work without a backend
-
-BiteCraft keeps your current draft in the browser and autosaves it as you type.
-
-No database or server storage is required for the core experience.
-
-### Share recipes in multiple formats
-
-Recipes can be moved around in three ways:
-
-- `Share > Copy as JSON` for raw recipe data
-- `Import JSON` to load a recipe object into the editor
-- `Share > Copy link` to generate a compressed URL-based share payload
-
-### Export polished cards
-
-The `Share` menu copies the card to the clipboard or downloads it as a PNG. The image is always 800 px wide (exported at 2x), whatever the window size.
-
-The square post shows the title, description and times. The story adds the ingredients and method; if the method does not fit at a readable size, the story leaves it out and says so.
-
-Note: remote hero images must allow fetching from the browser for image export to succeed.
-
-## Project Structure
+<details>
+<summary>Project structure</summary>
 
 ```text
 src/
-  routes/+page.svelte              # main app shell and recipe workflow
-  lib/components/RecipeEditor.svelte
-  lib/components/RecipePreview.svelte
-  lib/storage.ts                   # draft persistence
-  lib/components/SocialCard.svelte   # square post and story layouts
-  lib/cardStyle.ts                 # card themes
-  lib/pasteList.ts                 # parses pasted ingredients and steps
-  lib/socialImage.ts               # fits and exports social images
-  lib/share.ts                     # compressed share-link encoding
-  lib/image.ts                     # DOM-to-image export
-  lib/defaultRecipe.ts             # starter recipe data
-  lib/types.ts                     # recipe types
+  routes/+page.svelte                 App shell, sharing and drafts
+  lib/
+    components/RecipeEditor.svelte    Form
+    components/RecipePreview.svelte   Card
+    components/SocialCard.svelte      Square post and story
+    cardStyle.ts                      Card styles
+    image.ts                          Card to PNG
+    socialImage.ts                    Fits and exports social images
+    pasteList.ts                      Reads pasted ingredients and steps
+    share.ts                          Share links
+    storage.ts                        Drafts and format conversion
 ```
 
-## Recipe Model
+</details>
 
-Recipes are stored as a simple object containing:
+<details>
+<summary>Recipe JSON</summary>
 
-- title
-- description
-- hero image URL and image framing values
-- servings
-- prep time and cook time
-- ingredients as objects like `{ "name": "Fresh parsley", "amount": "2 tbsp" }`
-- steps
-- theme
+```json
+{
+  "title": "Cold Sesame Noodles",
+  "description": "Chewy noodles in a silky sesame dressing.",
+  "servings": "2",
+  "prepTime": "15",
+  "cookTime": "5",
+  "ingredients": [{ "amount": "200 g", "name": "wheat noodles" }],
+  "steps": ["Cook the noodles, then rinse under cold water."],
+  "theme": "minimal"
+}
+```
 
-Input is normalized before loading from storage or imports, which helps keep saved data valid even if older or malformed payloads are loaded. Older recipes with numeric amounts, a separate `unit`, `prepMinutes` and `cookMinutes` still open.
+A bare number in `prepTime` or `cookTime` means minutes. `theme` is `classic`, `minimal` or `bold`.
 
-## Development Notes
+</details>
 
-- The app is currently client-side and browser-storage based.
-- Share links are encoded into a query parameter rather than stored remotely.
-- The default SvelteKit adapter is `@sveltejs/adapter-auto`.
-- Styling uses Tailwind CSS v4 plus app-level theme tokens in [`src/app.css`](./src/app.css).
+## Good to know
 
-## Future Ideas
-
-- optional cloud sync
-- custom theme creation
-- ingredient sections and timers
+- BiteCraft holds one draft at a time. Use a link or JSON to keep other recipes.
+- Photos are added by URL. Some websites block their images from being exported, and the app tells you when that happens.
+- Very long recipes don't fit in a share link.
 
 ## License
 
-Private project unless you choose to add a license.
+[MIT](LICENSE)
